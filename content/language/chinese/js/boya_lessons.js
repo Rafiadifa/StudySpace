@@ -24,7 +24,7 @@ window.BOYA_AUDIO = {
    The "open at page" button only works when the site is opened locally (file://),
    since the PDF is kept off the public site. */
 window.BOYA_BOOK = {
-  pdf: "../../../Chinese_Material/Boya Chinese Elementary 1 - Second Edition .pdf",
+  pdf: "../../../materials/chinese/Boya Chinese Elementary 1 - Second Edition .pdf",
   pdfOffset: 16,     // PDF page = printed page + 16
   lastEnd: 198,      // last body page of Lesson 30 (课文译文 starts p.199)
   pages: { 1:11, 2:18, 3:22, 4:28, 5:35, 6:41, 7:47, 8:54, 9:61, 10:67,

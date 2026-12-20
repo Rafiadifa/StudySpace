@@ -30,6 +30,12 @@
     .d-hum   .d-title{ color:var(--mgmt); }
     .d-arch  { border-left:3px solid var(--dc); --da:rgba(15,118,110,.10); }
     .d-arch  .d-title{ color:var(--dc); }
+    .archive{ margin-top:36px; border-top:1px solid var(--border); padding-top:22px; }
+    .archive h2{ font-weight:500; margin:0 0 12px; text-transform:uppercase; }
+    .archive a{ display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; font-size:.9rem; color:var(--text2); text-decoration:none; padding:12px 0; }
+    .archive strong{ color:var(--calc); }
+    .archive a:hover strong{ text-decoration:underline; }
+    .archive .d-go{ margin:0 0 0 auto; }
   </style>
   <script>(function(){try{var t=localStorage.getItem("studyhub_theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 </head>
@@ -43,17 +49,17 @@
 
   <div class="hero">
     <h1>One Space, <em>every subject</em></h1>
-    <p class="hero-meta">Pick a domain to study. STEM holds your final-exam practice, Language your Chinese library, and Architecture your design and construction courses. More areas can slot in over time.</p>
+    <p class="hero-meta">Choose a subject to continue studying or revisit past courses in the archive.</p>
   </div>
 
   <div class="main" style="padding-top:48px;">
     <div class="domain-grid">
 
-      <a href="hub/stem.html" class="domain d-stem">
+      <a href="hub/architecture.html" class="domain d-arch">
         <div class="d-eyebrow">Domain 01</div>
-        <div class="d-title">STEM</div>
-        <div class="d-desc">Practice sets, review notes, and timed mock exams for your technical courses.</div>
-        <div class="d-tags"><span class="d-tag">C++</span><span class="d-tag">Calculus A2</span><span class="d-tag">Linear Algebra</span></div>
+        <div class="d-title">Architecture</div>
+        <div class="d-desc">Spatial Structure &amp; Digital Construction, with guided homework, diagram drills, and mechanics practice.</div>
+        <div class="d-tags"><span class="d-tag">Digital Construction</span><span class="d-tag">Structural Mechanics</span></div>
         <span class="d-go">Enter →</span>
       </a>
 
@@ -61,7 +67,7 @@
         <div class="d-eyebrow">Domain 02</div>
         <div class="d-title">Language</div>
         <div class="d-desc">Vocabulary, flashcards with spaced repetition, grammar, and exam-style exercises.</div>
-        <div class="d-tags"><span class="d-tag">中文 Chinese</span><span class="d-tag">+ add more</span></div>
+        <div class="d-tags"><span class="d-tag">中文 Chinese</span><span class="d-tag">한국어 Korean</span><span class="d-tag">English</span></div>
         <span class="d-go">Enter →</span>
       </a>
 
@@ -73,15 +79,15 @@
         <span class="d-go">Enter →</span>
       </a>
 
-      <a href="hub/architecture.html" class="domain d-arch">
-        <div class="d-eyebrow">Domain 04</div>
-        <div class="d-title">Architecture</div>
-        <div class="d-desc">Practice, visual drills, and review for your architecture and urban planning courses.</div>
-        <div class="d-tags"><span class="d-tag">Digital Construction</span><span class="d-tag">+ add more</span></div>
-        <span class="d-go">Enter →</span>
-      </a>
-
     </div>
+    <section class="archive" aria-labelledby="archive-title">
+      <h2 class="d-eyebrow" id="archive-title">Archive</h2>
+      <a href="hub/stem.html">
+        <strong>STEM</strong>
+        <span>C++ · Calculus A2 · Linear Algebra · Projects &amp; Case Studies</span>
+        <span class="d-go">Open archive →</span>
+      </a>
+    </section>
   </div>
 
   <div class="footer-note">RAFI ADIFA MAULANA · STUDY SPACE · 2026</div>

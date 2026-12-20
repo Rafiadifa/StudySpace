@@ -1,3 +1,5 @@
+/materials/
+/pdf-snu-korean-language-textbook-1a_compress.pdf
 # ── Source material (kept local, NOT pushed to GitHub) ──────────────
 # These folders hold course slides + textbooks (large + copyrighted).
 # The live site doesn't need them, and pushing 190+ MB tends to fail.
