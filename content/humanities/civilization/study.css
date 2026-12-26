@@ -1,0 +1,42 @@
+.civ-back { color: var(--text); text-decoration: none; }
+.civ-main { width: min(100% - 2rem, 760px); margin: 0 auto; }
+.civ-intro { margin: clamp(2rem, 7vw, 4.5rem) 0 1.75rem; }
+.civ-intro h1 { font: 400 clamp(2.3rem, 7vw, 3.75rem)/1.08 'DM Serif Display', Georgia, serif; }
+.civ-main p { line-height: 1.55; overflow-wrap: anywhere; }
+.civ-intro p, .civ-muted { color: var(--text2); }
+.civ-intro p { margin-top: .7rem; }
+.civ-panel { padding: clamp(1.1rem, 4vw, 2rem); border: 1px solid var(--border); border-radius: 1rem; background: var(--bg2); }
+.civ-panel > * + *, .civ-details > * + * { margin-top: .9rem; }
+.civ-panel h2 { font: 400 clamp(1.55rem, 4vw, 2.1rem)/1.25 'DM Serif Display', Georgia, serif; overflow-wrap: anywhere; }
+.civ-main [hidden] { display: none !important; }
+.civ-main button, .civ-main select, .civ-main input::file-selector-button {
+  color: var(--text); background: var(--bg); border: 1px solid var(--border);
+  border-radius: .55rem; padding: .65rem .9rem; font: inherit; min-height: 44px;
+}
+.civ-main button, .civ-main select, .civ-main input::file-selector-button { cursor: pointer; }
+.civ-main button:hover:not(:disabled), .civ-main input::file-selector-button:hover { border-color: var(--accent); }
+.civ-main :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.civ-main button:disabled { opacity: .5; cursor: default; }
+.civ-main button.civ-primary, .civ-modes button[aria-pressed="true"] { background: var(--accent-08); border-color: var(--accent); font-weight: 600; }
+.civ-main input[type="file"] { display: block; max-width: 100%; color: var(--text2); font: inherit; }
+.civ-modes, .civ-actions, .civ-filters { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; }
+.civ-modes { margin-bottom: .8rem; }
+.civ-filters label { display: grid; gap: .3rem; color: var(--text2); min-width: 0; }
+.civ-filters select { width: 100%; max-width: 100%; }
+.civ-filters label:first-child { flex: 1 1 16rem; }
+.civ-prompt { margin-top: 1.5rem; }
+.civ-meta { color: var(--text2); font: .85rem 'DM Mono', monospace; }
+.civ-answer { background: var(--accent-08); border-left: 3px solid var(--accent); padding: 1rem; border-radius: .3rem; }
+.civ-key { font-size: 1.22rem; font-weight: 600; }
+.civ-options { display: grid; gap: .55rem; border: 0; min-width: 0; }
+.civ-options legend { margin-bottom: .6rem; }
+.civ-option { display: flex; align-items: start; gap: .65rem; padding: .7rem; border: 1px solid var(--border); border-radius: .5rem; cursor: pointer; }
+.civ-option:has(input:checked) { border-color: var(--accent); background: var(--accent-08); }
+.civ-option input, .civ-guess input { accent-color: var(--accent); margin-top: .25rem; }
+.civ-option span { overflow-wrap: anywhere; }
+.civ-guess { display: flex; gap: .55rem; align-items: start; width: fit-content; cursor: pointer; }
+.civ-results { list-style: none; display: grid; gap: .65rem; }
+.civ-results details { border: 1px solid var(--border); border-radius: .5rem; padding: .75rem; }
+.civ-results summary { cursor: pointer; }
+.civ-results .civ-details { margin-top: .75rem; }
+#storage-status { color: var(--text2); margin-top: .75rem; }

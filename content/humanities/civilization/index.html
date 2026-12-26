@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chinese Civilization · Study Hub</title>
+  <link rel="stylesheet" href="../../../style.css">
+  <link rel="stylesheet" href="study.css">
+  <script src="study.js" defer></script>
+</head>
+<body class="subject-mgmt">
+  <header class="topbar">
+    <a class="topbar-title civ-back" href="../../../hub/humanities.html">← Humanities</a>
+  </header>
+  <main class="civ-main">
+    <header class="civ-intro">
+      <h1>Chinese Civilization</h1>
+      <p>Recall the key answer from memory, then try a 40-question mock exam.</p>
+    </header>
+    <section class="civ-panel" id="import-panel">
+      <h2>Load your question bank</h2>
+      <p>Choose your Chinese Civilization study pack. The file and progress are stored in this browser.</p>
+      <label for="bank-file">Study pack (.json)</label>
+      <input id="bank-file" type="file" accept=".json,application/json">
+      <p id="import-status" role="status"></p>
+    </section>
+    <section id="study" hidden aria-label="Study options">
+      <nav class="civ-modes" aria-label="Study mode">
+        <button type="button" id="flash-mode" aria-pressed="true">Flashcards</button>
+        <button type="button" id="mock-mode" aria-pressed="false">Mock exam</button>
+      </nav>
+      <div class="civ-panel" id="screen"></div>
+    </section>
+    <p id="storage-status" role="status"></p>
+  </main>
+  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode"></button>
+</body>
+</html>
