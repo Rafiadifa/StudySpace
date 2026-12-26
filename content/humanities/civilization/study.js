@@ -5,6 +5,7 @@
   const PROGRESS_KEY = 'studyhub_civilization_progress_v1';
   const MOCK_SIZE = 40;
   const BATCH_SIZE = 20;
+  const EXAM_DAY = '2026-12-29';
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const byId = id => document.getElementById(id);
   const screen = byId('screen');
@@ -16,7 +17,8 @@
   let batch = 0;
   let deck = [];
   let cardIndex = 0;
-  let isReview = false;
+  let sessionName = '';
+  let sessionRatings = {};
 
   function read(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -107,33 +109,54 @@
   function setMode(next, focus = false) {
     mode = next;
     byId('flash-mode').setAttribute('aria-pressed', mode === 'flash');
+    byId('review-mode').setAttribute('aria-pressed', mode === 'review');
     byId('mock-mode').setAttribute('aria-pressed', mode === 'mock');
     if (mode === 'mock') renderMock(focus);
+    else if (mode === 'review') renderReview(focus);
     else if (deck.length) renderCard(focus);
     else renderFlashSetup(focus);
   }
 
-  function getFlagged() {
-    return bank.questions.filter(q => saved.ratings[q.id]?.flagged);
-  }
-
-  function reviewFlagged(flagged) {
+  function reviewQueues() {
     const today = dayKey();
-    const due = flagged.filter(q => saved.ratings[q.id].due <= today);
-    const later = flagged.filter(q => saved.ratings[q.id].due > today);
-    startDeck([...shuffled(due), ...shuffled(later)], true);
+    const now = Date.now();
+    const queues = { immediate: [], ready: [], laterToday: [], tomorrow: [], later: [] };
+    for (const q of bank.questions) {
+      const rating = saved.ratings[q.id];
+      if (!rating) continue;
+      if (rating.when === 'immediate') queues.immediate.push(q);
+      else if (!rating.due) continue;
+      else if (rating.due < today || (rating.due === today && (!rating.at || rating.at <= now))) queues.ready.push(q);
+      else if (rating.due === today) queues.laterToday.push(q);
+      else if (rating.due === dayKey(1)) queues.tomorrow.push(q);
+      else queues.later.push(q);
+    }
+    return queues;
   }
 
-  function rate(id, flagged) {
-    saved.ratings[id] = { practiced: true, flagged, due: flagged ? dayKey(1) : null };
-    write(PROGRESS_KEY, saved);
+  function schedule(choice) {
+    if (choice === 'again') return { when: 'immediate', due: null, at: null };
+    if (dayKey() === EXAM_DAY) {
+      if (choice === 'tomorrow') return { when: 'scheduled', due: EXAM_DAY, at: Date.now() + 60 * 60 * 1000 };
+      return { when: 'done', due: null, at: null };
+    }
+    const target = dayKey(choice === 'tomorrow' ? 1 : 2);
+    const due = dayKey() < EXAM_DAY && target > EXAM_DAY ? EXAM_DAY : target;
+    return { when: 'scheduled', due, at: null };
   }
 
-  function startDeck(list, review = false) {
+  function reviewDateLabel(due) {
+    if (due === EXAM_DAY && dayKey(1) !== due) return 'Exam day';
+    if (due === dayKey(1)) return 'Tomorrow';
+    return new Date(due + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  function startDeck(list, name) {
     deck = list;
     cardIndex = 0;
-    isReview = review;
-    renderCard(true);
+    sessionName = name;
+    sessionRatings = { again: 0, tomorrow: 0, gotIt: 0 };
+    setMode('flash', true);
   }
 
   function selectField(label, entries, selected, onChange) {
@@ -146,14 +169,25 @@
     return field;
   }
 
-  function renderFlashSetup(focus = false) {
+  function renderFlashSetup(focus = false, showFilters = false) {
     screen.replaceChildren();
     heading('Keyword flashcards', focus);
-    const flagged = getFlagged();
-    const due = flagged.filter(q => saved.ratings[q.id].due <= dayKey()).length;
-    const practiced = Object.values(saved.ratings).filter(rating => rating.practiced).length;
-    screen.append(element('p', `${practiced} of ${bank.questions.length} practiced · ${flagged.length} flagged · ${due} due today`, 'civ-meta'));
-    screen.append(element('p', 'Say the key answer aloud before you reveal it. Flag any answer you guessed or missed.'));
+    const queues = reviewQueues();
+    const due = queues.immediate.length + queues.ready.length;
+    const fresh = bank.questions.filter(q => !saved.ratings[q.id]?.practiced);
+    const practiced = bank.questions.length - fresh.length;
+    const summary = element('div', '', 'civ-overview');
+    const progress = element('progress', '', 'civ-progress');
+    progress.max = bank.questions.length;
+    progress.value = practiced;
+    progress.setAttribute('aria-label', 'Question bank coverage');
+    summary.append(element('p', `${practiced} of ${bank.questions.length} questions practiced`, 'civ-count'), progress,
+      element('p', due ? `${due} ready to review · ${fresh.length} new` : `${fresh.length} new · No reviews due now`, 'civ-muted'));
+    screen.append(summary, actions(
+      ...(due ? [button('Review due cards', () => setMode('review', true), true)] : []),
+      ...(fresh.length ? [button(`Learn next ${Math.min(BATCH_SIZE, fresh.length)}`, () => startDeck(fresh.slice(0, BATCH_SIZE), 'New cards'), !due)] : []),
+      button('Shuffle all chapters', () => startDeck(shuffled(bank.questions), 'All chapters'))
+    ));
 
     const chapters = [...new Set(bank.questions.map(q => q.chapter))];
     const pool = chapter === 'all' ? bank.questions : bank.questions.filter(q => q.chapter === chapter);
@@ -165,64 +199,172 @@
       selectField('Chapter', [['all', 'All chapters'], ...chapters.map(name => [name, name])], chapter, value => {
         chapter = value;
         batch = 0;
-        renderFlashSetup();
+        renderFlashSetup(false, true);
         screen.querySelector('select').focus();
       }),
       selectField('Batch', ranges, batch, value => { batch = Number(value); })
     );
-    const review = button('Review flagged', () => reviewFlagged(flagged));
-    review.disabled = flagged.length === 0;
-    screen.append(filters, actions(
-      button('Start batch', () => startDeck(pool.slice(batch * BATCH_SIZE, (batch + 1) * BATCH_SIZE)), true),
-      button('Shuffle all chapters', () => startDeck(shuffled(bank.questions))),
-      review
-    ));
+    const selectDeck = element('details', '', 'civ-details civ-fold');
+    selectDeck.open = showFilters || chapter !== 'all' || batch !== 0;
+    selectDeck.append(element('summary', 'Choose a chapter or batch'), filters,
+      button('Start batch', () => startDeck(pool.slice(batch * BATCH_SIZE, (batch + 1) * BATCH_SIZE), 'Chapter practice')));
+    screen.append(selectDeck);
+    renderPlan(practiced);
   }
 
-  function resetFlash() {
+  function renderPlan(practiced) {
+    if (dayKey() > EXAM_DAY) return;
+    const panel = element('section', '', 'civ-plan');
+    const total = bank.questions.length;
+    const target = fraction => Math.min(total, Math.ceil(total * fraction / BATCH_SIZE) * BATCH_SIZE);
+    const plan = [
+      ['2026-12-26', 'Saturday', `Aim for ${target(1 / 3)} new cards. Retry misses after each set.`],
+      ['2026-12-27', 'Sunday', `Clear due cards first. Aim to reach ${target(2 / 3)} practiced.`],
+      ['2026-12-28', 'Monday', 'Finish the bank. Take a 40-question mock and review your guesses and errors.'],
+      [EXAM_DAY, 'Tuesday', 'Clear due cards and revisit Monday’s misses. Keep the last session light before the evening exam.']
+    ];
+    panel.append(element('h3', 'Plan through Tuesday night'));
+    const list = element('ol');
+    for (const [date, label, task] of plan) {
+      const item = element('li');
+      if (date === dayKey()) {
+        item.className = 'civ-today';
+        item.setAttribute('aria-current', 'date');
+      }
+      item.append(element('strong', date === dayKey() ? `${label} · Today` : label), element('p', task));
+      list.append(item);
+    }
+    panel.append(list);
+    if (practiced === total) panel.append(element('p', 'Full bank practiced. Focus on review and mock results.', 'civ-muted'));
+    screen.append(panel);
+  }
+
+  function renderReview(focus = false) {
+    screen.replaceChildren();
+    heading('Review queue', focus);
+    const { immediate, ready, laterToday, tomorrow, later } = reviewQueues();
+    const nextReviewTime = Math.min(...laterToday.map(q => saved.ratings[q.id].at));
+    screen.append(element('p', 'Start with missed answers and guesses. Then work through reviews whose scheduled time has arrived.'));
+    const rows = [
+      ['Review now', immediate, 'Missed cards and mock-exam guesses.', true],
+      ['Scheduled and due', ready, 'Cards ready for another recall attempt.', true],
+      ...(laterToday.length ? [['Later today', laterToday, `Next at ${new Date(nextReviewTime).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`, false]] : []),
+      ['Tomorrow', tomorrow, 'These will move into your due queue tomorrow.', false],
+      ...(later.length ? [['Coming up', later, `Next: ${reviewDateLabel(later.map(q => saved.ratings[q.id].due).sort()[0])}.`, false]] : [])
+    ];
+    const grid = element('div', '', 'civ-review-grid');
+    for (const [name, cards, description, available] of rows) {
+      const tile = element('section', '', 'civ-review-tile');
+      const top = element('div', '', 'civ-review-top');
+      top.append(element('h3', name), element('span', String(cards.length), 'civ-queue-count'));
+      tile.append(top, element('p', description, 'civ-muted'));
+      if (available && cards.length) {
+        tile.append(button(name === 'Review now' ? 'Retry missed cards' : 'Start due review', () => {
+          const queue = reviewQueues();
+          const list = name === 'Review now' ? queue.immediate : queue.ready;
+          startDeck(list.slice(0, BATCH_SIZE), name);
+        }, name === 'Review now'));
+      }
+      grid.append(tile);
+    }
+    screen.append(grid, actions(button('Refresh queues', () => renderReview(true))));
+  }
+
+  function finishFlash(next = 'flash') {
     deck = [];
-    renderFlashSetup(true);
+    setMode(next, true);
   }
 
   function renderCard(focus = false) {
     screen.replaceChildren();
     if (cardIndex === deck.length) {
-      heading(isReview ? 'Review complete' : 'Flashcard session complete', focus);
-      const flagged = getFlagged();
-      screen.append(element('p', `${deck.length} cards practiced · ${flagged.length} flagged in the bank`));
-      const review = button('Review flagged', () => reviewFlagged(flagged));
-      review.disabled = flagged.length === 0;
-      screen.append(actions(button('Study options', resetFlash, true), review));
+      heading('Set complete', focus);
+      const { immediate } = reviewQueues();
+      const { again, tomorrow, gotIt } = sessionRatings;
+      const laterLabel = dayKey() === EXAM_DAY ? 'later today' : 'tomorrow';
+      screen.append(element('p', `${deck.length} cards practiced · ${again} to retry · ${tomorrow} for ${laterLabel} · ${gotIt} marked Got it`),
+        actions(
+          ...(immediate.length ? [button(`Retry ${Math.min(immediate.length, BATCH_SIZE)} now`, () => startDeck(immediate.slice(0, BATCH_SIZE), 'Review now'), true)] : []),
+          button('Study options', () => finishFlash(), !immediate.length),
+          button('Review queue', () => finishFlash('review'))
+        ));
       return;
     }
 
     const q = deck[cardIndex];
-    screen.append(element('p', `Card ${cardIndex + 1} of ${deck.length} · ${q.chapter}`, 'civ-meta'));
-    heading(q.prompt, focus).className = 'civ-prompt';
-    const reveal = button('Reveal answer', () => {
-      const answer = element('div', '', 'civ-answer civ-details');
-      answer.append(element('p', q.keyword, 'civ-key'));
-      const original = q.correct.map(i => q.options[i]).join(' · ');
-      if (q.explanation || original !== q.keyword) {
-        const explanation = element('details');
-        explanation.append(element('summary', 'Answer details'));
-        if (original !== q.keyword) explanation.append(element('p', original));
-        if (q.explanation) explanation.append(element('p', q.explanation));
-        answer.append(explanation);
-      }
-      const advance = flagged => {
-        rate(q.id, flagged);
-        cardIndex++;
-        renderCard(true);
-      };
-      const gotIt = button('Got it', () => advance(false), true);
-      controls.before(answer);
-      reveal.replaceWith(gotIt, button('Missed or guessed', () => advance(true)));
-      answer.tabIndex = -1;
-      answer.focus();
-    }, true);
-    const controls = actions(reveal, button('Study options', resetFlash));
-    screen.append(controls);
+    heading(sessionName);
+    const progress = element('progress', '', 'civ-progress');
+    progress.max = deck.length;
+    progress.value = cardIndex;
+    progress.setAttribute('aria-label', 'Cards completed in this set');
+    screen.append(element('p', `Card ${cardIndex + 1} of ${deck.length} · ${q.chapter}`, 'civ-meta'), progress);
+
+    const inner = element('span', '', 'civ-flip-inner');
+    const front = element('span', '', 'civ-face civ-front');
+    const back = element('span', '', 'civ-face civ-back-face');
+    front.append(element('span', 'Question', 'civ-face-label'), ...bilingualText(q.prompt, 'civ-card-question'),
+      element('span', 'Say the answer, then tap to flip', 'civ-flip-hint'));
+    back.append(element('span', 'Key answer', 'civ-face-label'), ...bilingualText(q.keyword, 'civ-key'),
+      element('span', 'Tap to see question', 'civ-flip-hint'));
+    back.setAttribute('aria-hidden', 'true');
+    inner.append(front, back);
+    const flip = button('', () => {
+      const turned = flip.classList.toggle('is-flipped');
+      front.setAttribute('aria-hidden', turned);
+      back.setAttribute('aria-hidden', !turned);
+      flip.setAttribute('aria-pressed', turned);
+      ratings.hidden = !turned;
+      details.hidden = !turned || !details.childElementCount;
+    });
+    flip.className = 'civ-flip';
+    flip.setAttribute('aria-pressed', 'false');
+    flip.append(inner);
+
+    const details = element('details', '', 'civ-details civ-fold');
+    const original = q.correct.map(i => q.options[i]).join(' · ');
+    if (q.explanation || original !== q.keyword) {
+      details.append(element('summary', 'Answer details'));
+      if (original !== q.keyword) details.append(element('p', original));
+      if (q.explanation) details.append(element('p', q.explanation));
+    }
+    details.hidden = true;
+
+    const rate = choice => {
+      saved.ratings[q.id] = { practiced: true, ...schedule(choice) };
+      write(PROGRESS_KEY, saved);
+      sessionRatings[choice]++;
+      cardIndex++;
+      renderCard(true);
+    };
+    const good = schedule('gotIt');
+    const tomorrow = schedule('tomorrow');
+    const ratings = element('div', '', 'civ-ratings');
+    ratings.append(
+      ratingButton('Again', 'Retry after this set', 'again', rate),
+      ratingButton(tomorrow.at ? 'Later today' : 'Tomorrow', tomorrow.at ? 'In 1 hour' : 'Review the next day', 'tomorrow', rate),
+      ratingButton('Got it', good.due ? `Review ${reviewDateLabel(good.due)}` : 'Done for today', 'gotIt', rate)
+    );
+    ratings.hidden = true;
+    screen.append(flip, ratings, details, actions(button('End set', () => finishFlash())));
+    if (focus) flip.focus();
+  }
+
+  function ratingButton(label, hint, choice, onRate) {
+    const control = button('', () => onRate(choice), choice === 'gotIt');
+    control.classList.add(`civ-rating-${choice}`);
+    control.append(element('strong', label), element('span', hint));
+    return control;
+  }
+
+  function bilingualText(text, className) {
+    const split = /^(.+?)[？：。]\s+(?=[A-Za-z])/.exec(text);
+    const slash = /\s+\/\s+/.exec(text);
+    const at = className === 'civ-card-question' ? split?.[0].length : slash?.index;
+    if (!at) return [element('span', text, className)];
+    const first = element('span', text.slice(0, at).trim(), className);
+    first.lang = 'zh-Hans';
+    const second = element('span', text.slice(className === 'civ-card-question' ? at : at + slash[0].length).trim(), 'civ-card-translation');
+    return [first, second];
   }
 
   function startMock() {
@@ -244,7 +386,7 @@
     if (unanswered && !window.confirm(`Submit with ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}?`)) return;
     for (const id of exam.ids) {
       if (exam.guesses[id] || !isCorrect(questions.get(id), exam.answers[id] || [])) {
-        saved.ratings[id] = { ...saved.ratings[id], flagged: true, due: dayKey(1) };
+        saved.ratings[id] = { ...saved.ratings[id], ...schedule('again') };
       }
     }
     exam.submitted = true;
@@ -327,10 +469,7 @@
     const review = rows.filter(row => !row.correct || row.guessed);
     heading(`${score} / ${MOCK_SIZE} correct`, focus);
     screen.append(element('p', `${review.length} questions to review, including ${review.filter(row => row.correct && row.guessed).length} correct guesses.`));
-    const missed = button('Practice these flashcards', () => {
-      setMode('flash');
-      startDeck(review.map(row => row.q), true);
-    }, true);
+    const missed = button('Practice these flashcards', () => startDeck(review.map(row => row.q), 'Mock review'), true);
     missed.disabled = review.length === 0;
     screen.append(actions(missed, button('Start a new mock', startMock)));
     const list = element('ol', '', 'civ-results');
@@ -368,6 +507,7 @@
   });
 
   byId('flash-mode').addEventListener('click', () => setMode('flash'));
+  byId('review-mode').addEventListener('click', () => setMode('review'));
   byId('mock-mode').addEventListener('click', () => setMode('mock'));
   const root = document.documentElement;
   const applyTheme = theme => root.setAttribute('data-theme', theme);

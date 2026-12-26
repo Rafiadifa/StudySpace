@@ -11,11 +11,12 @@
 <body class="subject-mgmt">
   <header class="topbar">
     <a class="topbar-title civ-back" href="../../../hub/humanities.html">← Humanities</a>
+    <button class="theme-toggle civ-theme" id="theme-toggle" type="button" aria-label="Toggle dark mode"></button>
   </header>
   <main class="civ-main">
     <header class="civ-intro">
       <h1>Chinese Civilization</h1>
-      <p>Recall the key answer from memory, then try a 40-question mock exam.</p>
+      <p>Learn the key answers, revisit the ones you miss, and test yourself with a 40-question mock.</p>
     </header>
     <section class="civ-panel" id="import-panel">
       <h2>Load your question bank</h2>
@@ -27,12 +28,12 @@
     <section id="study" hidden aria-label="Study options">
       <nav class="civ-modes" aria-label="Study mode">
         <button type="button" id="flash-mode" aria-pressed="true">Flashcards</button>
+        <button type="button" id="review-mode" aria-pressed="false">Review</button>
         <button type="button" id="mock-mode" aria-pressed="false">Mock exam</button>
       </nav>
       <div class="civ-panel" id="screen"></div>
     </section>
     <p id="storage-status" role="status"></p>
   </main>
-  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode"></button>
 </body>
 </html>
