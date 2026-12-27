@@ -24,6 +24,7 @@
 .civ-modes { margin-bottom: .8rem; gap: .35rem; }
 .civ-modes button { flex: 1; }
 .civ-filters label { display: grid; gap: .3rem; color: var(--text2); min-width: 0; }
+.civ-format { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: var(--text2); }
 .civ-filters select { width: 100%; max-width: 100%; }
 .civ-filters label:first-child { flex: 1 1 16rem; }
 .civ-meta { color: var(--text2); font: .85rem 'DM Mono', monospace; }
@@ -56,6 +57,9 @@
 }
 .civ-back-face { transform: rotateY(180deg); border-color: var(--accent-25); background-color: var(--bg3); }
 .civ-flip:hover .civ-face { border-color: var(--accent); }
+.civ-main button.civ-flip:disabled { opacity: 1; }
+.civ-flip:disabled:hover .civ-face { border-color: var(--border); }
+.civ-flip-choices .civ-face { min-height: 10rem; }
 .civ-face-label { font: .75rem 'DM Mono', monospace; color: var(--accent); }
 .civ-card-question, .civ-key { font-size: clamp(1.15rem, 3.6vw, 1.7rem); font-weight: 600; line-height: 1.35; }
 .civ-card-translation { color: var(--text2); line-height: 1.45; }
@@ -71,6 +75,12 @@
 .civ-option:has(input:checked) { border-color: var(--accent); background: var(--accent-08); }
 .civ-option input, .civ-guess input { accent-color: var(--accent); margin-top: .25rem; }
 .civ-option span { overflow-wrap: anywhere; }
+.civ-options:disabled .civ-option { cursor: default; }
+.civ-option.civ-choice-correct { border-color: var(--cpp); }
+.civ-option.civ-choice-missed { border-color: var(--la); }
+.civ-choice-status { margin-left: auto; font-size: .8rem; font-weight: 600; flex-shrink: 0; }
+.civ-choice-correct .civ-choice-status, .civ-feedback-correct { color: var(--cpp); }
+.civ-choice-missed .civ-choice-status, .civ-feedback-missed { color: var(--la); }
 .civ-guess { display: flex; gap: .55rem; align-items: start; width: fit-content; cursor: pointer; }
 .civ-results { list-style: none; display: grid; gap: .65rem; }
 .civ-results details { border: 1px solid var(--border); border-radius: .5rem; padding: .75rem; }

@@ -171,7 +171,7 @@
 
   function renderFlashSetup(focus = false, showFilters = false) {
     screen.replaceChildren();
-    heading('Keyword flashcards', focus);
+    heading('Practice questions', focus);
     const queues = reviewQueues();
     const due = queues.immediate.length + queues.ready.length;
     const fresh = bank.questions.filter(q => !saved.ratings[q.id]?.practiced);
@@ -183,7 +183,15 @@
     progress.setAttribute('aria-label', 'Question bank coverage');
     summary.append(element('p', `${practiced} of ${bank.questions.length} questions practiced`, 'civ-count'), progress,
       element('p', due ? `${due} ready to review · ${fresh.length} new` : `${fresh.length} new · No reviews due now`, 'civ-muted'));
-    screen.append(summary, actions(
+    const format = selectField('Practice format', [
+      ['choices', 'Multiple choice'],
+      ['recall', 'Recall only']
+    ], saved.flashFormat || 'choices', value => {
+      saved.flashFormat = value;
+      write(PROGRESS_KEY, saved);
+    });
+    format.className = 'civ-format';
+    screen.append(summary, format, actions(
       ...(due ? [button('Review due cards', () => setMode('review', true), true)] : []),
       ...(fresh.length ? [button(`Learn next ${Math.min(BATCH_SIZE, fresh.length)}`, () => startDeck(fresh.slice(0, BATCH_SIZE), 'New cards'), !due)] : []),
       button('Shuffle all chapters', () => startDeck(shuffled(bank.questions), 'All chapters'))
@@ -200,7 +208,7 @@
         chapter = value;
         batch = 0;
         renderFlashSetup(false, true);
-        screen.querySelector('select').focus();
+        screen.querySelector('.civ-filters select').focus();
       }),
       selectField('Batch', ranges, batch, value => { batch = Number(value); })
     );
@@ -247,7 +255,7 @@
     screen.append(element('p', 'Start with missed answers and guesses. Then work through reviews whose scheduled time has arrived.'));
     const rows = [
       ['Review now', immediate, 'Missed cards and mock-exam guesses.', true],
-      ['Scheduled and due', ready, 'Cards ready for another recall attempt.', true],
+      ['Scheduled and due', ready, 'Cards ready for another practice attempt.', true],
       ...(laterToday.length ? [['Later today', laterToday, `Next at ${new Date(nextReviewTime).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`, false]] : []),
       ['Tomorrow', tomorrow, 'These will move into your due queue tomorrow.', false],
       ...(later.length ? [['Coming up', later, `Next: ${reviewDateLabel(later.map(q => saved.ratings[q.id].due).sort()[0])}.`, false]] : [])
@@ -292,20 +300,25 @@
     }
 
     const q = deck[cardIndex];
-    heading(sessionName);
+    const title = heading(sessionName);
     const progress = element('progress', '', 'civ-progress');
     progress.max = deck.length;
     progress.value = cardIndex;
     progress.setAttribute('aria-label', 'Cards completed in this set');
     screen.append(element('p', `Card ${cardIndex + 1} of ${deck.length} · ${q.chapter}`, 'civ-meta'), progress);
 
+    const multipleChoice = saved.flashFormat !== 'recall';
+    let selection = [];
+    let checked = false;
     const inner = element('span', '', 'civ-flip-inner');
     const front = element('span', '', 'civ-face civ-front');
     const back = element('span', '', 'civ-face civ-back-face');
+    const frontHint = element('span', multipleChoice ? 'Choose from the options below' : 'Say the answer, then tap to flip', 'civ-flip-hint');
     front.append(element('span', 'Question', 'civ-face-label'), ...bilingualText(q.prompt, 'civ-card-question'),
-      element('span', 'Say the answer, then tap to flip', 'civ-flip-hint'));
-    back.append(element('span', 'Key answer', 'civ-face-label'), ...bilingualText(q.keyword, 'civ-key'),
-      element('span', 'Tap to see question', 'civ-flip-hint'));
+      frontHint);
+    const outcome = element('span', 'Key answer', 'civ-face-label');
+    back.append(outcome, ...bilingualText(q.keyword, 'civ-key'),
+      element('span', multipleChoice ? 'Tap to see the question and choices' : 'Tap to see question', 'civ-flip-hint'));
     back.setAttribute('aria-hidden', 'true');
     inner.append(front, back);
     const flip = button('', () => {
@@ -315,9 +328,11 @@
       flip.setAttribute('aria-pressed', turned);
       ratings.hidden = !turned;
       details.hidden = !turned || !details.childElementCount;
+      if (multipleChoice) options.hidden = turned;
     });
-    flip.className = 'civ-flip';
+    flip.className = multipleChoice ? 'civ-flip civ-flip-choices' : 'civ-flip';
     flip.setAttribute('aria-pressed', 'false');
+    flip.disabled = multipleChoice;
     flip.append(inner);
 
     const details = element('details', '', 'civ-details civ-fold');
@@ -339,14 +354,43 @@
     const good = schedule('gotIt');
     const tomorrow = schedule('tomorrow');
     const ratings = element('div', '', 'civ-ratings');
-    ratings.append(
-      ratingButton('Again', 'Retry after this set', 'again', rate),
+    const again = ratingButton('Again', 'Retry after this set', 'again', rate);
+    const gotIt = ratingButton('Got it', good.due ? `Review ${reviewDateLabel(good.due)}` : 'Done for today', 'gotIt', rate);
+    ratings.append(again,
       ratingButton(tomorrow.at ? 'Later today' : 'Tomorrow', tomorrow.at ? 'In 1 hour' : 'Review the next day', 'tomorrow', rate),
-      ratingButton('Got it', good.due ? `Review ${reviewDateLabel(good.due)}` : 'Done for today', 'gotIt', rate)
+      gotIt
     );
     ratings.hidden = true;
-    screen.append(flip, ratings, details, actions(button('End set', () => finishFlash())));
-    if (focus) flip.focus();
+    screen.append(flip);
+    let options;
+    if (multipleChoice) {
+      const check = button('Check answer', () => {
+        if (checked || selection.length !== q.correct.length) return;
+        checked = true;
+        const correct = isCorrect(q, selection);
+        const answerLetters = q.correct.map(index => letters[index]).join(' and ');
+        outcome.textContent = correct ? 'Correct' : `Not quite · Correct answer ${answerLetters}`;
+        outcome.classList.add(correct ? 'civ-feedback-correct' : 'civ-feedback-missed');
+        again.classList.toggle('civ-primary', !correct);
+        gotIt.classList.toggle('civ-primary', correct);
+        const marked = choiceField(q, selection, null, true);
+        options.replaceWith(marked);
+        options = marked;
+        frontHint.textContent = 'Tap to see the key answer';
+        check.hidden = true;
+        flip.disabled = false;
+        flip.click();
+        flip.focus();
+      }, true);
+      check.disabled = true;
+      options = choiceField(q, selection, choices => {
+        selection = choices;
+        check.disabled = selection.length !== q.correct.length;
+      });
+      screen.append(options, check);
+    }
+    screen.append(ratings, details, actions(button('End set', () => finishFlash())));
+    if (focus) (multipleChoice ? title : flip).focus();
   }
 
   function ratingButton(label, hint, choice, onRate) {
@@ -378,6 +422,36 @@
 
   function isCorrect(q, choices) {
     return choices.length === q.correct.length && q.correct.every(i => choices.includes(i));
+  }
+
+  function choiceField(q, selected, onChange, graded = false) {
+    const options = element('fieldset', '', 'civ-options');
+    options.disabled = graded;
+    options.append(element('legend', graded ? 'Answer choices' :
+      q.correct.length === 1 ? 'Choose one answer' : `Choose ${q.correct.length} answers`));
+    q.options.forEach((option, index) => {
+      const label = element('label', '', 'civ-option');
+      const input = element('input');
+      input.type = q.correct.length === 1 ? 'radio' : 'checkbox';
+      input.name = 'answer';
+      input.value = index;
+      input.checked = selected.includes(index);
+      if (!graded) {
+        input.addEventListener('change', () => {
+          onChange([...options.querySelectorAll('input:checked')].map(node => Number(node.value)));
+        });
+      }
+      label.append(input, element('span', `${letters[index]}. ${option}`));
+      if (graded && q.correct.includes(index)) {
+        label.classList.add('civ-choice-correct');
+        label.append(element('span', 'Correct', 'civ-choice-status'));
+      } else if (graded && input.checked) {
+        label.classList.add('civ-choice-missed');
+        label.append(element('span', 'Your pick', 'civ-choice-status'));
+      }
+      options.append(label);
+    });
+    return options;
   }
 
   function submitMock() {
@@ -420,22 +494,10 @@
     screen.append(meta);
     heading(q.prompt, focus);
 
-    const options = element('fieldset', '', 'civ-options');
-    options.append(element('legend', q.correct.length === 1 ? 'Choose one answer' : `Choose ${q.correct.length} answers`));
-    q.options.forEach((option, index) => {
-      const label = element('label', '', 'civ-option');
-      const input = element('input');
-      input.type = q.correct.length === 1 ? 'radio' : 'checkbox';
-      input.name = 'answer';
-      input.value = index;
-      input.checked = selected.includes(index);
-      input.addEventListener('change', () => {
-        exam.answers[q.id] = [...options.querySelectorAll('input:checked')].map(node => Number(node.value));
-        write(PROGRESS_KEY, saved);
-        updateStatus();
-      });
-      label.append(input, element('span', `${letters[index]}. ${option}`));
-      options.append(label);
+    const options = choiceField(q, selected, choices => {
+      exam.answers[q.id] = choices;
+      write(PROGRESS_KEY, saved);
+      updateStatus();
     });
     const guess = element('label', '', 'civ-guess');
     const checkbox = element('input');
