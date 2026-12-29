@@ -1,5 +1,6 @@
 .civ-back { color: var(--text); text-decoration: none; }
-.civ-theme { position: static; margin-left: auto; flex-shrink: 0; align-self: center; box-shadow: none; }
+.civ-map-link { margin-left: auto; color: var(--accent); font-size: .9rem; white-space: nowrap; }
+.civ-theme { position: static; flex-shrink: 0; align-self: center; box-shadow: none; }
 .civ-main { width: min(100% - 2rem, 830px); margin: 0 auto; }
 .civ-intro { margin: clamp(1.7rem, 5vw, 3.5rem) 0 1.45rem; }
 .civ-intro h1 { font: 400 clamp(2.3rem, 7vw, 3.75rem)/1.08 'DM Serif Display', Georgia, serif; }
